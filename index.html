@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, orientation=landscape">
+  <title>Retro Neon Space Shooter | Landscape Mobil</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    body {
+      background: #000;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      font-family: 'Courier New', monospace;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #game-wrapper {
+      position: relative;
+      overflow: hidden;
+      border: 3px solid #ff00cc;
+      border-radius: 18px;
+      box-shadow: 0 0 50px #ff00cc;
+    }
+    canvas {
+      display: block;
+      background: #000;
+    }
+    /* Barcha overlay elementlar */
+    .ui-panel {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      display: flex;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .ui-text {
+      color: #0ff;
+      font-size: 1.2rem;
+      text-shadow: 0 0 15px #0ff, 0 0 30px #f0f;
+      background: rgba(0,0,0,0.7);
+      padding: 6px 14px;
+      border-radius: 20px;
+      border: 1px solid #f0f;
+      letter-spacing: 1px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+    /* Game Over qatlami */
+    .gameover-overlay {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.85);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 30;
+      border-radius: 18px;
+      visibility: hidden;
+      pointer-events: auto;
+    }
+    .gameover-text {
+      font-size: 3rem;
+      color: #ff004c;
+      text-shadow: 0 0 35px #ff004c;
+      margin-bottom: 20px;
+      letter-spacing: 4px;
+    }
+    .restart-btn {
+      background: transparent;
+      color: #ff0;
+      font-size: 1.8rem;
+      font-weight: bold;
+      border: 3px solid #ff0;
+      padding: 12px 35px;
+      border-radius: 40px;
+      cursor: pointer;
+      text-shadow: 0 0 20px #ff0;
+      box-shadow: 0 0 30px #ff00cc;
+      background: rgba(10,0,20,0.9);
+      transition: 0.3s;
+    }
+    .restart-btn:hover {
+      background: #ff00cc;
+      color: #000;
+    }
+    /* Joystick elementi */
+    .joystick-base {
+      position: absolute;
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      background: rgba(0, 255, 255, 0.15);
+      border: 2px solid #0ff;
+      box-shadow: 0 0 30px #0ff;
+      pointer-events: auto;
+    }
+    .joystick-thumb {
+      position: absolute;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: rgba(0, 255, 255, 0.4);
+      border: 2px solid #fff;
+      box-shadow: 0 0 20px #0ff, 0 0 40px #0ff;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+    }
+    /* O'ng tarafdagi hujum tugmalari */
+    .action-buttons {
+      position: absolute;
+      right: 5%;
+      bottom: 10%;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .action-btn {
+      width: 65px;
+      height: 65px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.65);
+      border: 2px solid #ff0;
+      box-shadow: 0 0 20px #ff0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      font-size: 2rem;
+      color: #ff0;
+      text-shadow: 0 0 15px #ff0;
+      transition: all 0.1s;
+      backdrop-filter: blur(5px);
+    }
+    .action-btn:active {
+      background: rgba(255,255,0,0.35);
+      box-shadow: 0 0 40px #ff0;
+      transform: scale(0.95);
+    }
+    .fire-btn {
+      width: 80px;
+      height: 80px;
+      border-color: #ff0;
+      box-shadow: 0 0 30px #ff0;
+      background: rgba(255,255,0,0.1);
+    }
+    .fire-btn:active {
+      background: rgba(255,255,0,0.5);
+      box-shadow: 0 0 55px #ff0;
+    }
+    .bomb-btn {
+      border-color: #f0f;
+      box-shadow: 0 0 20px #f0f;
+      color: #f0f;
+      text-shadow: 0 0 15px #f0f;
+    }
+    .triple-btn {
+      border-color: #0ff;
+      box-shadow: 0 0 20px #0ff;
+      color: #0ff;
+      text-shadow: 0 0 15px #0ff;
+    }
+  </style>
+</head>
+<body>
+<div id="game-wrapper">
+  <canvas id="gameCanvas"></canvas>
+  <!-- UI -->
+  <div class="ui-panel">
+    <div class="ui-text" id="scoreDisplay">💯 0</div>
+    <div class="ui-text" id="healthDisplay">❤️ 100</div>
+  </div>
+  <!-- Joystick (chap past burchak) -->
+  <div class="joystick-base" id="joystickBase">
+    <div class="joystick-thumb" id="joystickThumb"></div>
+  </div>
+  <!-- Hujum tugmalari (o'ng taraf) -->
+  <div class="action-buttons">
+    <button class="action-btn fire-btn" id="fireButton">🔫</button>
+    <button class="action-btn bomb-btn" id="bombButton">💣</button>
+    <button class="action-btn triple-btn" id="tripleButton">⚡</button>
+  </div>
+  <!-- Game Over -->
+  <div class="gameover-overlay" id="gameoverOverlay">
+    <div class="gameover-text">GAME OVER</div>
+    <button class="restart-btn" id="restartButton">YANGIDAN</button>
+  </div>
+</div>
+
+<script>
+  (function() {
+    // ---------- ASOSIY O'ZGARUVCHILAR ----------
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const wrapper = document.getElementById('game-wrapper');
+
+    const W = 800, H = 500; // Asosiy ichki o'lcham
+    canvas.width = W;
+    canvas.height = H;
+
+    // Masshtablash (ekranga moslash)
+    function resize() {
+      const scale = Math.min(window.innerWidth / W, window.innerHeight / H);
+      const displayW = W * scale;
+      const displayH = H * scale;
+      canvas.style.width = displayW + 'px';
+      canvas.style.height = displayH + 'px';
+      wrapper.style.width = displayW + 'px';
+      wrapper.style.height = displayH + 'px';
+      // Joystick bazasining o'rnini yangilash (absolyut foizda)
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // UI elementlari
+    const scoreEl = document.getElementById('scoreDisplay');
+    const healthEl = document.getElementById('healthDisplay');
+    const gameoverOverlay = document.getElementById('gameoverOverlay');
+    const restartBtn = document.getElementById('restartButton');
+
+    // ---------- O'YIN HOLATI ----------
+    let gameActive = true;
+    let gameOver = false;
+    let score = 0;
+    let playerHealth = 100;
+    let player = {
+      x: W/2, y: H/2,
+      vx: 0, vy: 0,
+      angle: -Math.PI/2, // yuqoriga qarab
+      size: 22,
+      thrustPower: 0.3,
+      rotationSpeed: 0.08,
+      maxSpeed: 5.5,
+      damping: 0.98
+    };
+    let bullets = [];
+    let enemies = [];
+    let particles = [];
+    let starLayers = [[], [], []]; // 3 qatlamli yulduzlar (parallaks)
+
+    // Vaqt va spawn
+    let enemySpawnTimer = 0;
+    let enemySpawnRate = 50;
+    let speedIncrease = 0;
+
+    // Cooldownlar
+    let shotCooldown = 0;
+    const SHOT_DELAY = 8;
+    let bombReady = true;
+    let bombCooldown = 0;
+    const BOMB_COOLDOWN = 300;
+    let tripleReady = true;
+    let tripleCooldown = 0;
+    const TRIPLE_COOLDOWN = 400;
+
+    // Boshqaruv bayroqlari
+    let joystickActive = false;
+    let joystickDir = { x: 0, y: 0 }; // -1..1 gacha
+    let firePressed = false;
+
+    // Audio
+    let audioCtx = null;
+
+    const neonColors = ['#ff00cc','#00ffff','#39ff14','#bf00ff','#ff073a','#ffaa00'];
+
+    // ---------- AUDIO ----------
+    function initAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playSound(type) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      if (type === 'shoot') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(440, now + 0.08);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.08);
+      } else if (type === 'explosion') {
+        const len = audioCtx.sampleRate * 0.4;
+        const buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.15));
+        }
+        const source = audioCtx.createBufferSource();
+        source.buffer = buffer;
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.7, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(400, now);
+        filter.frequency.exponentialRampToValueAtTime(50, now + 0.4);
+        source.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+        source.start(now); source.stop(now + 0.4);
+      } else if (type === 'bomb') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(120, now);
+        osc.frequency.exponentialRampToValueAtTime(25, now + 0.7);
+        gain.gain.setValueAtTime(1, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.7);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.7);
+      }
+    }
+
+    // ---------- YULDUZLAR (PARALLAKS) ----------
+    function createStars() {
+      for (let layer = 0; layer < 3; layer++) {
+        starLayers[layer] = [];
+        const count = [60, 40, 25][layer];
+        const speed = [0.2, 0.5, 0.9][layer];
+        const minSize = [0.6, 0.9, 1.3][layer];
+        const maxSize = [1.5, 2.0, 2.8][layer];
+        for (let i = 0; i < count; i++) {
+          starLayers[layer].push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            r: minSize + Math.random() * (maxSize - minSize),
+            bright: 0.5 + Math.random() * 0.5,
+            speed: speed,
+            color: Math.random() < 0.8 ? '#ffffff' : (Math.random() < 0.5 ? '#aaddff' : '#ffccff')
+          });
+        }
+      }
+    }
+
+    function updateStars() {
+      for (let layer = 0; layer < 3; layer++) {
+        for (let s of starLayers[layer]) {
+          s.y += s.speed;
+          if (s.y > H + 5) {
+            s.y = -5;
+            s.x = Math.random() * W;
+          }
+        }
+      }
+    }
+
+    function drawStars() {
+      for (let layer = 0; layer < 3; layer++) {
+        for (let s of starLayers[layer]) {
+          ctx.save();
+          ctx.globalAlpha = s.bright;
+          ctx.fillStyle = s.color;
+          ctx.shadowColor = s.color;
+          ctx.shadowBlur = 4 + layer * 2;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      // Tumanlik effekti
+      ctx.save();
+      ctx.globalAlpha = 0.03;
+      const grad = ctx.createRadialGradient(W*0.7, H*0.3, 50, W*0.7, H*0.3, 400);
+      grad.addColorStop(0, '#ff00cc');
+      grad.addColorStop(1, 'transparent');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // ---------- REALISTIK KEMALAR ----------
+    function drawPlayerShip() {
+      const { x, y, angle, size } = player;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.shadowColor = '#00ffff';
+      ctx.shadowBlur = 28;
+      // Asosiy korpus
+      ctx.fillStyle = '#00ffff';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -size);
+      ctx.lineTo(-size * 0.7, size * 0.6);
+      ctx.lineTo(-size * 0.3, size * 0.25);
+      ctx.lineTo(0, size * 0.75);
+      ctx.lineTo(size * 0.3, size * 0.25);
+      ctx.lineTo(size * 0.7, size * 0.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Ichki neon chiziq
+      ctx.strokeStyle = '#ff00cc';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      // Kabina
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, -size * 0.2, size * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+      // Dvigatel olovi (agar harakatlanayotgan bo'lsa)
+      if (Math.abs(player.vx) > 0.1 || Math.abs(player.vy) > 0.1) {
+        ctx.shadowColor = '#ff8800';
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = '#ff8800';
+        ctx.beginPath();
+        ctx.moveTo(-size * 0.25, size * 0.45);
+        ctx.lineTo(0, size * 0.9);
+        ctx.lineTo(size * 0.25, size * 0.45);
+        ctx.fill();
+        // Kichik zarrachalar
+        for (let i = 0; i < 3; i++) {
+          particles.push({
+            x: x - Math.cos(angle) * size * 0.7 + (Math.random() - 0.5) * 6,
+            y: y - Math.sin(angle) * size * 0.7 + (Math.random() - 0.5) * 6,
+            vx: -Math.cos(angle) * (2 + Math.random() * 2),
+            vy: -Math.sin(angle) * (2 + Math.random() * 2),
+            life: 15, maxLife: 15, color: '#ffaa00', size: 2
+          });
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawEnemyShip(e) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+      ctx.rotate(e.angle);
+      ctx.shadowColor = e.color;
+      ctx.shadowBlur = 22;
+      ctx.fillStyle = e.color;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, e.size * 0.8);
+      ctx.lineTo(-e.size * 0.65, -e.size * 0.5);
+      ctx.lineTo(-e.size * 0.25, -e.size * 0.15);
+      ctx.lineTo(0, -e.size * 0.7);
+      ctx.lineTo(e.size * 0.25, -e.size * 0.15);
+      ctx.lineTo(e.size * 0.65, -e.size * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, e.size * 0.1, e.size * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // ---------- O'Q, BOMBA, TRIPLE SHOT ----------
+    function shootBullet(originX, originY, angle, speed, color = '#ffff00', damage = 10) {
+      bullets.push({
+        x: originX, y: originY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: 4, damage, color, trail: []
+      });
+      playSound('shoot');
+    }
+
+    function createExplosion(x, y, color, count = 20) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 2.5 + Math.random() * 6;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          life: 25 + Math.random() * 30,
+          maxLife: 55,
+          color, size: 2 + Math.random() * 6
+        });
+      }
+      playSound('explosion');
+    }
+
+    function useBomb() {
+      if (!bombReady || !gameActive) return;
+      bombReady = false; bombCooldown = BOMB_COOLDOWN;
+      particles.push({
+        x: player.x, y: player.y,
+        type: 'shockwave', life: 40, maxLife: 40,
+        color: '#ffffff', radius: 15, maxRadius: 350
+      });
+      for (let e of enemies) {
+        createExplosion(e.x, e.y, e.color, 20);
+        score += 5;
+      }
+      enemies = [];
+      playSound('bomb');
+      updateUI();
+    }
+
+    function tripleShot() {
+      if (!gameActive || !tripleReady) return;
+      tripleReady = false; tripleCooldown = TRIPLE_COOLDOWN;
+      const baseAngle = player.angle;
+      for (let a of [-0.15, 0, 0.15]) {
+        shootBullet(player.x, player.y, baseAngle + a, 8.5, '#ff44ff', 8);
+      }
+    }
+
+    // ---------- DUSHMAN ----------
+    function spawnEnemy() {
+      const side = Math.floor(Math.random() * 4);
+      let x, y;
+      if (side === 0) { x = Math.random() * W; y = -30; }
+      else if (side === 1) { x = W + 30; y = Math.random() * H; }
+      else if (side === 2) { x = Math.random() * W; y = H + 30; }
+      else { x = -30; y = Math.random() * H; }
+      const size = 18 + Math.random() * 22;
+      const color = neonColors[Math.floor(Math.random() * neonColors.length)];
+      const angle = Math.atan2(player.y - y, player.x - x);
+      enemies.push({
+        x, y, size,
+        speed: 1.5 + Math.random() * 2.0 + speedIncrease,
+        color, angle, health: 20
+      });
+    }
+
+    function updateUI() {
+      scoreEl.textContent = `💯 ${score}`;
+      healthEl.textContent = `❤️ ${playerHealth}`;
+    }
+
+    // ---------- ASOSIY YANGILANISH ----------
+    function update() {
+      if (!gameActive || gameOver) return;
+
+      // Cooldownlar
+      if (shotCooldown > 0) shotCooldown--;
+      if (!bombReady && bombCooldown > 0) { bombCooldown--; if (bombCooldown <= 0) bombReady = true; }
+      if (!tripleReady && tripleCooldown > 0) { tripleCooldown--; if (tripleCooldown <= 0) tripleReady = true; }
+
+      // Joystick yordamida kema boshqaruvi
+      if (joystickActive && (joystickDir.x !== 0 || joystickDir.y !== 0)) {
+        const targetAngle = Math.atan2(joystickDir.y, joystickDir.x);
+        let angleDiff = targetAngle - player.angle;
+        while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+        while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+        player.angle += Math.sign(angleDiff) * Math.min(Math.abs(angleDiff), player.rotationSpeed);
+        // Tezlanish
+        const thrustX = Math.cos(player.angle) * player.thrustPower;
+        const thrustY = Math.sin(player.angle) * player.thrustPower;
+        player.vx += thrustX;
+        player.vy += thrustY;
+      }
+
+      // Harakat va damping
+      player.x += player.vx;
+      player.y += player.vy;
+      player.vx *= player.damping;
+      player.vy *= player.damping;
+
+      // Chegaralardan chiqmaslik
+      player.x = Math.min(Math.max(player.x, player.size), W - player.size);
+      player.y = Math.min(Math.max(player.y, player.size), H - player.size);
+      if (player.x <= player.size || player.x >= W - player.size) player.vx *= 0.8;
+      if (player.y <= player.size || player.y >= H - player.size) player.vy *= 0.8;
+
+      // Avtomatik o'q otish (o't ochish tugmasi bosilganda)
+      if (firePressed && shotCooldown <= 0) {
+        shootBullet(player.x + Math.cos(player.angle) * player.size * 0.9,
+                   player.y + Math.sin(player.angle) * player.size * 0.9,
+                   player.angle, 8.5, '#ffff00', 10);
+        shotCooldown = SHOT_DELAY;
+      }
+
+      updateStars();
+
+      // Dushman spawn
+      enemySpawnTimer--;
+      if (enemySpawnTimer <= 0) {
+        spawnEnemy();
+        speedIncrease += 0.008;
+        enemySpawnTimer = Math.max(20, enemySpawnRate - Math.floor(speedIncrease * 2));
+        if (enemySpawnRate > 25) enemySpawnRate -= 0.05;
+      }
+
+      // O'qlar harakati
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.trail.push({ x: b.x, y: b.y });
+        if (b.trail.length > 4) b.trail.shift();
+        b.x += b.vx;
+        b.y += b.vy;
+        if (b.x < -10 || b.x > W + 10 || b.y < -10 || b.y > H + 10) {
+          bullets.splice(i, 1);
+        }
+      }
+
+      // Dushmanlar
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        // Player tomon harakat
+        const dx = player.x - e.x;
+        const dy = player.y - e.y;
+        e.angle = Math.atan2(dy, dx);
+        e.x += Math.cos(e.angle) * e.speed;
+        e.y += Math.sin(e.angle) * e.speed;
+
+        if (e.x < -50 || e.x > W + 50 || e.y < -50 || e.y > H + 50) {
+          enemies.splice(i, 1);
+          continue;
+        }
+
+        // To'qnashuv (player bilan)
+        if (Math.hypot(player.x - e.x, player.y - e.y) < e.size * 0.8 + player.size * 0.7) {
+          playerHealth -= 25;
+          createExplosion(player.x, player.y, '#ff0000', 20);
+          createExplosion(e.x, e.y, e.color);
+          enemies.splice(i, 1);
+          updateUI();
+          if (playerHealth <= 0) {
+            gameActive = false;
+            gameOver = true;
+            gameoverOverlay.style.visibility = 'visible';
+            createExplosion(player.x, player.y, '#ff0000', 40);
+          }
+          continue;
+        }
+
+        // O'qlar bilan to'qnashuv
+        let hit = false;
+        for (let j = bullets.length - 1; j >= 0; j--) {
+          const b = bullets[j];
+          if (Math.hypot(e.x - b.x, e.y - b.y) < e.size * 0.7 + b.radius) {
+            e.health -= b.damage;
+            bullets.splice(j, 1);
+            hit = true;
+            if (e.health <= 0) {
+              score += 10;
+              createExplosion(e.x, e.y, e.color);
+              enemies.splice(i, 1);
+              updateUI();
+            }
+            break;
+          }
+        }
+      }
+
+      // Zarrachalar
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life--;
+        if (p.type === 'shockwave') {
+          p.radius += (p.maxRadius - p.radius) * 0.2;
+        } else {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vx *= 0.96;
+          p.vy *= 0.96;
+        }
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    // ---------- CHIZISH ----------
+    function drawBullets() {
+      for (let b of bullets) {
+        ctx.save();
+        for (let i = 0; i < b.trail.length; i++) {
+          const t = b.trail[i];
+          ctx.globalAlpha = (i + 1) / b.trail.length * 0.4;
+          ctx.fillStyle = b.color;
+          ctx.shadowColor = b.color;
+          ctx.shadowBlur = 5;
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, b.radius * 0.7, 0, 2 * Math.PI);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = b.color;
+        ctx.shadowColor = b.color;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawParticles() {
+      for (let p of particles) {
+        ctx.save();
+        const alpha = Math.max(0, p.life / p.maxLife);
+        ctx.globalAlpha = alpha;
+        if (p.type === 'shockwave') {
+          ctx.strokeStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 35;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, 2 * Math.PI);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * alpha, 0, 2 * Math.PI);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawAll() {
+      ctx.clearRect(0, 0, W, H);
+      drawStars();
+      for (let e of enemies) drawEnemyShip(e);
+      drawBullets();
+      drawParticles();
+      drawPlayerShip();
+      if (gameOver) {
+        ctx.save();
+        ctx.globalAlpha = 0.5;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+    }
+
+    function gameLoop() {
+      update();
+      drawAll();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ---------- TUGMALAR BOSHQARUVI ----------
+    function restartGame() {
+      gameActive = true; gameOver = false;
+      playerHealth = 100; score = 0;
+      player.x = W/2; player.y = H/2;
+      player.vx = 0; player.vy = 0;
+      player.angle = -Math.PI/2;
+      bullets = []; enemies = []; particles = [];
+      bombReady = true; tripleReady = true;
+      bombCooldown = 0; tripleCooldown = 0;
+      shotCooldown = 0; speedIncrease = 0;
+      enemySpawnRate = 50; enemySpawnTimer = 0;
+      firePressed = false;
+      joystickActive = false;
+      createStars();
+      updateUI();
+      gameoverOverlay.style.visibility = 'hidden';
+    }
+
+    restartBtn.addEventListener('click', restartGame);
+    restartBtn.addEventListener('touchend', (e) => { e.preventDefault(); restartGame(); });
+
+    // Joystick
+    const joystickBase = document.getElementById('joystickBase');
+    const joystickThumb = document.getElementById('joystickThumb');
+    let joystickTouchId = null;
+    const baseRadius = 55; // bazaning yarmi
+    const thumbRadius = 25;
+
+    function handleJoystickStart(e) {
+      e.preventDefault();
+      initAudio();
+      const touch = e.changedTouches[0];
+      joystickTouchId = touch.identifier;
+      joystickActive = true;
+      updateJoystickPos(touch);
+    }
+
+    function handleJoystickMove(e) {
+      e.preventDefault();
+      if (joystickTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const touch = e.changedTouches[i];
+        if (touch.identifier === joystickTouchId) {
+          updateJoystickPos(touch);
+          break;
+        }
+      }
+    }
+
+    function handleJoystickEnd(e) {
+      e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joystickTouchId) {
+          joystickTouchId = null;
+          joystickActive = false;
+          joystickDir.x = 0;
+          joystickDir.y = 0;
+          joystickThumb.style.left = '50%';
+          joystickThumb.style.top = '50%';
+          break;
+        }
+      }
+    }
+
+    function updateJoystickPos(touch) {
+      const rect = joystickBase.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      let dx = touch.clientX - centerX;
+      let dy = touch.clientY - centerY;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const maxDist = baseRadius - thumbRadius / 2;
+      if (dist > maxDist) {
+        dx = (dx / dist) * maxDist;
+        dy = (dy / dist) * maxDist;
+      }
+      joystickThumb.style.left = `calc(50% + ${dx}px)`;
+      joystickThumb.style.top = `calc(50% + ${dy}px)`;
+      // Yo'nalish vektori (-1..1)
+      joystickDir.x = dx / maxDist;
+      joystickDir.y = dy / maxDist;
+    }
+
+    joystickBase.addEventListener('touchstart', handleJoystickStart, { passive: false });
+    joystickBase.addEventListener('touchmove', handleJoystickMove, { passive: false });
+    joystickBase.addEventListener('touchend', handleJoystickEnd);
+    joystickBase.addEventListener('touchcancel', handleJoystickEnd);
+
+    // Kompyuter uchun joystick klavish orqali (WASD)
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.key.toLowerCase()] = true;
+      if (e.key === ' ' || e.key === 'Space') { e.preventDefault(); initAudio(); firePressed = true; }
+      if (e.key === 'q' || e.key === 'Q') { e.preventDefault(); initAudio(); useBomb(); }
+      if (e.key === 'e' || e.key === 'E') { e.preventDefault(); initAudio(); tripleShot(); }
+    });
+    window.addEventListener('keyup', (e) => {
+      keys[e.key.toLowerCase()] = false;
+      if (e.key === ' ' || e.key === 'Space') { firePressed = false; }
+    });
+
+    function handleKeyboardJoystick() {
+      let dirX = 0, dirY = 0;
+      if (keys['w'] || keys['arrowup']) dirY -= 1;
+      if (keys['s'] || keys['arrowdown']) dirY += 1;
+      if (keys['a'] || keys['arrowleft']) dirX -= 1;
+      if (keys['d'] || keys['arrowright']) dirX += 1;
+      if (dirX !== 0 || dirY !== 0) {
+        joystickActive = true;
+        const len = Math.sqrt(dirX*dirX + dirY*dirY);
+        joystickDir.x = dirX / len;
+        joystickDir.y = dirY / len;
+      } else {
+        joystickActive = false;
+        joystickDir.x = 0;
+        joystickDir.y = 0;
+      }
+    }
+
+    // Mobil tugmalar
+    const fireButton = document.getElementById('fireButton');
+    const bombButton = document.getElementById('bombButton');
+    const tripleButton = document.getElementById('tripleButton');
+
+    fireButton.addEventListener('touchstart', (e) => { e.preventDefault(); initAudio(); firePressed = true; });
+    fireButton.addEventListener('touchend', (e) => { e.preventDefault(); firePressed = false; });
+    fireButton.addEventListener('mousedown', () => { initAudio(); firePressed = true; });
+    fireButton.addEventListener('mouseup', () => { firePressed = false; });
+    fireButton.addEventListener('mouseleave', () => { firePressed = false; });
+
+    bombButton.addEventListener('touchstart', (e) => { e.preventDefault(); initAudio(); useBomb(); });
+    bombButton.addEventListener('mousedown', () => { initAudio(); useBomb(); });
+
+    tripleButton.addEventListener('touchstart', (e) => { e.preventDefault(); initAudio(); tripleShot(); });
+    tripleButton.addEventListener('mousedown', () => { initAudio(); tripleShot(); });
+
+    // Asosiy o'yin loop'iga klaviatura joystickni qo'shish
+    const originalUpdate = update;
+    update = function() {
+      handleKeyboardJoystick();
+      originalUpdate();
+    };
+
+    // Dastlabki sozlash
+    createStars();
+    updateUI();
+    gameLoop();
+  })();
+</script>
+</body>
+</html>
